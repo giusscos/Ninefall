@@ -1,0 +1,4 @@
+build/
+AppStore/screenshots/raw/
+xcuserdata/
+.DS_Store

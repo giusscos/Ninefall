@@ -1,0 +1,80 @@
+{
+  "appPolicies" : {
+    "eula" : "",
+    "policies" : [
+      {
+        "locale" : "en_US",
+        "policyText" : "",
+        "policyURL" : ""
+      }
+    ]
+  },
+  "identifier" : "9F1A0C21",
+  "nonRenewingSubscriptions" : [
+
+  ],
+  "products" : [
+    {
+      "displayPrice" : "2.99",
+      "familyShareable" : true,
+      "internalID" : "9F1A0C22",
+      "localizations" : [
+        {
+          "description" : "A free Continue every game, the Daily archive and board themes.",
+          "displayName" : "Ninefall Plus",
+          "locale" : "en_US"
+        },
+        {
+          "description" : "Un Continua gratis a partita, archivio Daily e temi.",
+          "displayName" : "Ninefall Plus",
+          "locale" : "it"
+        }
+      ],
+      "productID" : "com.giusscos.ninefall.plus",
+      "referenceName" : "Ninefall Plus",
+      "type" : "NonConsumable"
+    },
+    {
+      "displayPrice" : "0.99",
+      "familyShareable" : false,
+      "internalID" : "9F1A0C23",
+      "localizations" : [
+        {
+          "description" : "10 Continues to keep a great game going.",
+          "displayName" : "10 Continues",
+          "locale" : "en_US"
+        },
+        {
+          "description" : "10 Continua per prolungare una bella partita.",
+          "displayName" : "10 Continua",
+          "locale" : "it"
+        }
+      ],
+      "productID" : "com.giusscos.ninefall.continues10",
+      "referenceName" : "10 Continues",
+      "type" : "Consumable"
+    }
+  ],
+  "settings" : {
+    "_askToBuyEnabled" : false,
+    "_billingGracePeriodEnabled" : false,
+    "_billingIssuesEnabled" : false,
+    "_developerTeamID" : "MA7MBQ947C",
+    "_disableDialogs" : false,
+    "_failTransactionsEnabled" : false,
+    "_locale" : "en_US",
+    "_renewalBillingIssuesEnabled" : false,
+    "_storeKitErrors" : [
+
+    ],
+    "_storefront" : "USA",
+    "_timeRate" : 0
+  },
+  "subscriptionGroups" : [
+
+  ],
+  "version" : {
+    "major" : 5,
+    "minor" : 0
+  }
+}

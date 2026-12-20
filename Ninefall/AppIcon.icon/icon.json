@@ -1,0 +1,64 @@
+{
+  "fill" : {
+    "automatic-gradient" : "extended-srgb:0.10588,0.12549,0.25098,1.00000"
+  },
+  "groups" : [
+    {
+      "layers" : [
+        {
+          "glass" : true,
+          "image-name" : "Falling.png",
+          "name" : "Falling",
+          "position" : {
+            "scale" : 1,
+            "translation-in-points" : [
+              0,
+              -36
+            ]
+          }
+        }
+      ],
+      "lighting" : "individual",
+      "name" : "Falling",
+      "shadow" : {
+        "kind" : "neutral",
+        "opacity" : 0.6
+      },
+      "specular" : true,
+      "translucency" : {
+        "enabled" : false,
+        "value" : 0.5
+      }
+    },
+    {
+      "layers" : [
+        {
+          "glass" : true,
+          "image-name" : "Tiles.png",
+          "name" : "Tiles",
+          "position" : {
+            "scale" : 1,
+            "translation-in-points" : [
+              0,
+              -60
+            ]
+          }
+        }
+      ],
+      "lighting" : "individual",
+      "name" : "Board",
+      "shadow" : {
+        "kind" : "neutral",
+        "opacity" : 0.45
+      },
+      "specular" : true,
+      "translucency" : {
+        "enabled" : false,
+        "value" : 0.5
+      }
+    }
+  ],
+  "supported-platforms" : {
+    "squares" : "shared"
+  }
+}
