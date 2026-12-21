@@ -38,24 +38,15 @@ struct ContentView: View {
         ZStack {
             Palette.color(Palette.background).ignoresSafeArea()
 
-            VStack(spacing: 10) {
-                header
-                HStack(alignment: .top) {
-                    PiecePreview(title: "Hold", piece: game.held)
-                    Spacer()
-                    scoreBlock
-                    Spacer()
-                    PiecePreview(title: "Next", piece: game.next.first)
+            GeometryReader { geo in
+                // A wide window (open iPhone Duo, iPad in landscape) puts the HUD and controls
+                // beside the board, so the board can use the full height.
+                if geo.size.width > geo.size.height * 1.25 {
+                    wideLayout(geo.size)
+                } else {
+                    tallLayout.frame(maxWidth: .infinity)
                 }
-                .padding(.horizontal, 16)
-
-                MetalBoardView(game: game)
-                    .overlay(alignment: .top) { bannerView }
-
-                ControlsBar(game: game)
             }
-            .padding(.vertical, 8)
-            .frame(maxWidth: 820)       // iPad: keep the HUD and controls close to the board
 
             if game.isGameOver || (game.isPaused && !showSettings && !showTutorial && !showStats) {
                 Color.black.opacity(0.5).ignoresSafeArea()
@@ -262,12 +253,74 @@ struct ContentView: View {
         .gameCard()
     }
 
-    private var header: some View {
-        HStack {
-            Text(verbatim: "NINEFALL")
-                .font(.system(size: 22, weight: .black, design: .rounded))
-                .tracking(3)
-            Spacer()
+    private var tallLayout: some View {
+        VStack(spacing: 10) {
+            HStack {
+                titleView
+                Spacer()
+                headerButtons
+            }
+            .padding(.horizontal, 16)
+            HStack(alignment: .top) {
+                PiecePreview(title: "Hold", piece: game.held)
+                Spacer()
+                scoreBlock
+                Spacer()
+                PiecePreview(title: "Next", piece: game.next.first)
+            }
+            .padding(.horizontal, 16)
+
+            board
+
+            ControlsBar(game: game)
+        }
+        .padding(.vertical, 8)
+        .frame(maxWidth: 820)       // iPad: keep the HUD and controls close to the board
+    }
+
+    private func wideLayout(_ size: CGSize) -> some View {
+        let side = min(300, max(200, size.width * 0.24))
+        return HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 16) {
+                titleView
+                scoreBlock.frame(maxWidth: .infinity)
+                PiecePreview(title: "Hold", piece: game.held, large: true)
+                    .frame(maxWidth: .infinity)
+                Spacer(minLength: 0)
+                ControlsBar(game: game, group: .move)
+            }
+            .frame(width: side)
+
+            board
+
+            VStack(alignment: .trailing, spacing: 16) {
+                headerButtons.frame(height: 30)
+                PiecePreview(title: "Next", piece: game.next.first, large: true)
+                    .frame(maxWidth: .infinity)
+                Spacer(minLength: 0)
+                ControlsBar(game: game, group: .drop)
+            }
+            .frame(width: side)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var board: some View {
+        MetalBoardView(game: game)
+            .overlay(alignment: .top) { bannerView }
+    }
+
+    private var titleView: some View {
+        Text(verbatim: "NINEFALL")
+            .font(.system(size: 22, weight: .black, design: .rounded))
+            .tracking(3)
+            .foregroundStyle(.white)
+    }
+
+    private var headerButtons: some View {
+        HStack(spacing: 0) {
             Button {
                 game.isPaused.toggle()
             } label: {
@@ -293,7 +346,6 @@ struct ContentView: View {
             .accessibilityLabel("Settings")
         }
         .foregroundStyle(.white)
-        .padding(.horizontal, 16)
     }
 
     private var scoreBlock: some View {
@@ -384,6 +436,7 @@ struct ContentView: View {
 struct PiecePreview: View {
     let title: LocalizedStringKey
     let piece: Piece?
+    var large = false
 
     var body: some View {
         VStack(spacing: 4) {
@@ -408,7 +461,7 @@ struct PiecePreview: View {
                              at: CGPoint(x: rect.midX, y: rect.midY))
                 }
             }
-            .frame(width: 64, height: 52)
+            .frame(width: large ? 110 : 64, height: large ? 90 : 52)
         }
         .padding(6)
         .background(RoundedRectangle(cornerRadius: 12).fill(Palette.color(Palette.panel)))
@@ -416,26 +469,46 @@ struct PiecePreview: View {
 }
 
 struct ControlsBar: View {
+    /// `all` is the single row under the board; `move` and `drop` are the two thumb pads of the wide layout.
+    enum Group { case all, move, drop }
     let game: Game
+    var group: Group = .all
 
     var body: some View {
-        HStack(spacing: 10) {
-            control("arrow.left", "Move left", repeats: true) { game.move(-1) }
-            control("arrow.right", "Move right", repeats: true) { game.move(1) }
-            control("arrow.clockwise", "Rotate") { game.rotate() }
-            control("arrow.triangle.2.circlepath", "Cycle digits") { game.cycleDigits() }
-            control("tray.and.arrow.down", "Hold") { game.hold() }
-            control("arrow.down", "Soft drop", repeats: true) { game.softDrop() }
-            control("arrow.down.to.line", "Hard drop") { game.hardDrop() }
+        switch group {
+        case .all:
+            HStack(spacing: 10) {
+                left; right; rotate; cycle; hold; soft; hard
+            }
+            .padding(.horizontal, 12)
+        case .move:
+            VStack(spacing: 10) {
+                HStack(spacing: 10) { rotate; cycle }
+                HStack(spacing: 10) { left; right }
+            }
+            .controlSize(.large)
+        case .drop:
+            VStack(spacing: 10) {
+                HStack(spacing: 10) { hold; soft }
+                hard
+            }
+            .controlSize(.large)
         }
-        .padding(.horizontal, 12)
     }
+
+    private var left: some View { control("arrow.left", "Move left", repeats: true) { game.move(-1) } }
+    private var right: some View { control("arrow.right", "Move right", repeats: true) { game.move(1) } }
+    private var rotate: some View { control("arrow.clockwise", "Rotate") { game.rotate() } }
+    private var cycle: some View { control("arrow.triangle.2.circlepath", "Cycle digits") { game.cycleDigits() } }
+    private var hold: some View { control("tray.and.arrow.down", "Hold") { game.hold() } }
+    private var soft: some View { control("arrow.down", "Soft drop", repeats: true) { game.softDrop() } }
+    private var hard: some View { control("arrow.down.to.line", "Hard drop") { game.hardDrop() } }
 
     private func control(_ icon: String, _ label: LocalizedStringKey, repeats: Bool = false, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: icon)
-                .font(.system(size: 18, weight: .bold))
-                .frame(maxWidth: .infinity, minHeight: 48)
+                .font(.system(size: group == .all ? 18 : 22, weight: .bold))
+                .frame(maxWidth: .infinity, minHeight: group == .all ? 48 : 64)
                 .background(RoundedRectangle(cornerRadius: 12).fill(Palette.color(Palette.slotB)))
         }
         .buttonRepeatBehavior(repeats ? .enabled : .disabled)
