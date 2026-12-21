@@ -483,7 +483,7 @@ final class Game {
         if result.sudokus > 0 { parts.append(result.sudokus > 1 ? "SUDOKU ×\(result.sudokus)" : "SUDOKU!") }
         else if result.regions > 1 { parts.append(String(localized: "\(result.regions)× CLEAR")) }
         if combo > 1 { parts.append(String(localized: "COMBO \(combo)")) }
-        parts.append("+\(gained)")
+        parts.append("+\(gained.formatted())")
         bannerCounter += 1
         banner = Banner(id: bannerCounter, text: parts.joined(separator: "  "), perfect: result.sudokus > 0)
         onEvent?(.clear(regions: result.regions, sudokus: result.sudokus, combo: combo))
