@@ -32,6 +32,16 @@ final class Store {
     var plus: Product? { products[Self.plusID] }
     var continuesPack: Product? { products[Self.continues10ID] }
 
+    /// Localized price, once StoreKit has loaded the product.
+    func price(_ id: String) -> String? {
+        if let p = products[id] { return p.displayPrice }
+        #if DEBUG
+        // Screenshot runs launch without the StoreKit config, so show the real US prices.
+        if Screenshots.scene != nil { return id == Self.plusID ? "$2.99" : "$0.99" }
+        #endif
+        return nil
+    }
+
     /// Loads products, applies past purchases, and listens for new transactions
     /// (Ask to Buy approvals, purchases made on other devices, refunds).
     func start() {

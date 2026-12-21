@@ -12,6 +12,18 @@ enum Screenshots {
 
     /// Scene 4 is the tutorial's last page; the others are staged boards.
     static let tutorialScene = 4
+    /// In-app purchase review screenshots: the Plus page and the "Keep going?" offer.
+    static let plusScene = 5
+    static let continueScene = 6
+
+    /// Ends a Classic game by topping out, which brings up the continue offer.
+    static func topOut(_ game: Game) {
+        game.setMode(.classic)
+        var g = board(holes: [(2, 0), (5, 1), (0, 2), (6, 2), (3, 3)], rows: 4)
+        for y in 4..<Rules.playRows { g[y][4] = [3, 8, 1, 5, 2][y - 4] }
+        game.loadForTesting(grid: g, current: Piece(blocks: [Block(dx: 0, dy: 0, digit: 7)], x: 4, y: 10))
+        game.hardDrop()
+    }
 
     // Rows of a solved sudoku (bottom row first); 0 marks a hole.
     private static let solution: [[Int]] = [

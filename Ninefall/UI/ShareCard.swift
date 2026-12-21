@@ -17,15 +17,15 @@ struct GameSummary: Equatable {
     }
 
     var title: String {
-        mode == .daily ? "Ninefall Daily · \(dateText)" : "Ninefall \(mode.rawValue)"
+        "Ninefall \(mode.title)" + (mode == .daily ? " · \(dateText)" : "")
     }
 
     /// The text sent along with the image: works on its own in plain-text apps too.
     var shareText: String {
         var lines = [title,
-                     "🏆 \(score.formatted())   ⭐️ \(sudokus) sudoku\(sudokus == 1 ? "" : "s")",
+                     "🏆 \(score.formatted())   ⭐️ SUDOKU ×\(sudokus)",
                      tiles]
-        if mode == .daily && streak > 1 { lines.append("🔥 \(streak)-day streak") }
+        if mode == .daily && streak > 1 { lines.append(String(localized: "🔥 \(streak)-day streak")) }
         return lines.joined(separator: "\n")
     }
 
@@ -42,7 +42,7 @@ struct ShareCardView: View {
     var body: some View {
         VStack(spacing: 18) {
             VStack(spacing: 4) {
-                Text(summary.mode == .daily ? "NINEFALL DAILY" : "NINEFALL \(summary.mode.rawValue.uppercased())")
+                Text(verbatim: "NINEFALL \(summary.mode.title.uppercased())")
                     .font(.system(size: 22, weight: .black, design: .rounded))
                     .tracking(3)
                 if summary.mode == .daily {
@@ -68,7 +68,7 @@ struct ShareCardView: View {
                                 .frame(width: 44, height: 44)
                                 .overlay {
                                     if lit {
-                                        Text("\(i + 1)")
+                                        Text(verbatim: "\(i + 1)")
                                             .font(.system(size: 20, weight: .heavy, design: .rounded))
                                             .foregroundStyle(Palette.color(Palette.ink))
                                     }
@@ -79,10 +79,10 @@ struct ShareCardView: View {
             }
 
             HStack(spacing: 22) {
-                stat("\(summary.sudokus)", "SUDOKUS")
-                stat("\(summary.regions)", "CLEARS")
-                stat("×\(summary.maxCombo)", "BEST COMBO")
-                if summary.mode == .daily { stat("🔥\(summary.streak)", "STREAK") }
+                stat("\(summary.sudokus)", "Sudokus")
+                stat("\(summary.regions)", "Clears")
+                stat("×\(summary.maxCombo)", "Best combo")
+                if summary.mode == .daily { stat("🔥\(summary.streak)", "Streak") }
             }
         }
         .foregroundStyle(.white)
@@ -95,10 +95,11 @@ struct ShareCardView: View {
         .clipShape(RoundedRectangle(cornerRadius: 28))
     }
 
-    private func stat(_ value: String, _ label: String) -> some View {
+    private func stat(_ value: String, _ label: LocalizedStringKey) -> some View {
         VStack(spacing: 2) {
-            Text(value).font(.system(size: 20, weight: .heavy, design: .rounded)).monospacedDigit()
-            Text(label).font(.system(size: 9, weight: .bold, design: .rounded)).foregroundStyle(.white.opacity(0.55))
+            Text(verbatim: value).font(.system(size: 20, weight: .heavy, design: .rounded)).monospacedDigit()
+            Text(label).font(.system(size: 9, weight: .bold, design: .rounded)).textCase(.uppercase)
+                .foregroundStyle(.white.opacity(0.55))
         }
     }
 

@@ -15,10 +15,10 @@ enum GameMode: String, CaseIterable, Identifiable {
 
     var blurb: String {
         switch self {
-        case .classic: "Pieces fall on a timer that speeds up. Any full region clears; 1–9 scores 5×."
-        case .zen: "No timer: line up each piece, then drop it yourself."
-        case .expert: "Pieces fall on a timer. Only regions holding 1–9 exactly once clear."
-        case .daily: "Classic rules with today's piece sequence: the same for every player, new each day."
+        case .classic: String(localized: "Pieces fall on a timer that speeds up. Any full region clears; 1–9 scores 5×.")
+        case .zen: String(localized: "No timer: line up each piece, then drop it yourself.")
+        case .expert: String(localized: "Pieces fall on a timer. Only regions holding 1–9 exactly once clear.")
+        case .daily: String(localized: "Classic rules with today's piece sequence: the same for every player, new each day.")
         }
     }
 }
@@ -481,8 +481,8 @@ final class Game {
 
         var parts: [String] = []
         if result.sudokus > 0 { parts.append(result.sudokus > 1 ? "SUDOKU ×\(result.sudokus)" : "SUDOKU!") }
-        else if result.regions > 1 { parts.append("\(result.regions)× CLEAR") }
-        if combo > 1 { parts.append("COMBO \(combo)") }
+        else if result.regions > 1 { parts.append(String(localized: "\(result.regions)× CLEAR")) }
+        if combo > 1 { parts.append(String(localized: "COMBO \(combo)")) }
         parts.append("+\(gained)")
         bannerCounter += 1
         banner = Banner(id: bannerCounter, text: parts.joined(separator: "  "), perfect: result.sudokus > 0)

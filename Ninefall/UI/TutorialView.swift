@@ -11,8 +11,8 @@ struct TutorialView: View {
     }
 
     private struct Page {
-        let title: String
-        let body: String
+        let title: LocalizedStringKey
+        let body: LocalizedStringKey
         let rows: [[Int?]]          // little board, top row first; nil = empty
         let highlight: Set<Int>     // indices into the flattened board to outline
         let highlightColor: Color
@@ -52,12 +52,9 @@ struct TutorialView: View {
             Button {
                 if page < pages.count - 1 { withAnimation { page += 1 } } else { onDone() }
             } label: {
-                Text(page < pages.count - 1 ? "Next" : "Let's play")
-                    .font(.headline)
-                    .frame(maxWidth: .infinity, minHeight: 50)
+                if page < pages.count - 1 { Text("tutorial.next") } else { Text("Let's play") }
             }
-            .buttonStyle(.borderedProminent)
-            .tint(Palette.color(Palette.digits[6]))
+            .buttonStyle(.game)
             .padding(.horizontal, 32)
             .padding(.bottom, 24)
         }
@@ -111,7 +108,7 @@ private struct MiniBoard: View {
         return ZStack {
             if let d {
                 shape.fill(Palette.color(Palette.digits[d]))
-                Text("\(d)")
+                Text(verbatim: "\(d)")
                     .font(.system(size: 24, weight: .heavy, design: .rounded))
                     .foregroundStyle(Palette.color(Palette.ink))
             } else {

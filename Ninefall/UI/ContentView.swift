@@ -41,11 +41,11 @@ struct ContentView: View {
             VStack(spacing: 10) {
                 header
                 HStack(alignment: .top) {
-                    PiecePreview(title: "HOLD", piece: game.held)
+                    PiecePreview(title: "Hold", piece: game.held)
                     Spacer()
                     scoreBlock
                     Spacer()
-                    PiecePreview(title: "NEXT", piece: game.next.first)
+                    PiecePreview(title: "Next", piece: game.next.first)
                 }
                 .padding(.horizontal, 16)
 
@@ -55,15 +55,26 @@ struct ContentView: View {
                 ControlsBar(game: game)
             }
             .padding(.vertical, 8)
+            .frame(maxWidth: 820)       // iPad: keep the HUD and controls close to the board
 
-            if game.isGameOver && offerContinue {
-                continueOverlay
-            } else if game.isGameOver {
-                gameOverOverlay
-            } else if game.isPaused && !showSettings && !showTutorial {
-                pauseOverlay
+            if game.isGameOver || (game.isPaused && !showSettings && !showTutorial && !showStats) {
+                Color.black.opacity(0.5).ignoresSafeArea()
+                    .allowsHitTesting(false)      // keep the header buttons usable
+                    .transition(.opacity)
+                Group {
+                    if game.isGameOver && offerContinue {
+                        continueOverlay
+                    } else if game.isGameOver {
+                        gameOverOverlay
+                    } else {
+                        pauseOverlay
+                    }
+                }
+                .transition(.scale(scale: 0.92).combined(with: .opacity))
             }
         }
+        .animation(.snappy(duration: 0.25), value: game.isGameOver)
+        .animation(.snappy(duration: 0.25), value: game.isPaused)
         .sheet(isPresented: $showSettings, onDismiss: {
             if tutorialAfterSettings {
                 tutorialAfterSettings = false
@@ -81,7 +92,7 @@ struct ContentView: View {
                              game.startDaily(date: date)
                              showSettings = false
                          })
-            .presentationDetents([.large])
+            .gameSheetPresentation()
         }
         .fullScreenCover(isPresented: $showTutorial) {
             TutorialView(startPage: tutorialStartPage) {
@@ -93,10 +104,10 @@ struct ContentView: View {
         }
         .sheet(isPresented: $showStats, onDismiss: { if !game.isGameOver { game.isPaused = false } }) {
             StatsView(stats: stats, gameCenter: gameCenter)
-                .presentationDetents([.large])
+                .gameSheetPresentation()
         }
         .sheet(isPresented: $showPlus) {
-            PlusView(store: store)
+            PlusView(store: store).gameSheetPresentation()
         }
         .id(activeTheme)
         .onAppear {
@@ -110,6 +121,14 @@ struct ContentView: View {
                 if scene == Screenshots.tutorialScene {
                     tutorialStartPage = 2
                     openTutorial()
+                } else if scene == Screenshots.plusScene {
+                    hasSeenTutorial = true
+                    Screenshots.stage(1, game)
+                    showPlus = true
+                } else if scene == Screenshots.continueScene {
+                    hasSeenTutorial = true
+                    while continues.spend() {}          // show the pack offer and the recharge timer
+                    Screenshots.topOut(game)
                 } else {
                     hasSeenTutorial = true
                     Screenshots.stage(scene, game)
@@ -161,87 +180,91 @@ struct ContentView: View {
     }
 
     private var modeLabel: String {
-        guard game.mode == .daily else { return game.mode.rawValue.uppercased() }
+        guard game.mode == .daily else { return game.mode.title.uppercased() }
         var style = Date.FormatStyle.dateTime.month(.abbreviated).day()
         style.timeZone = Game.utcCalendar.timeZone
-        return "DAILY " + game.dailyDate.formatted(style).uppercased()
+        return "\(game.mode.title) \(game.dailyDate.formatted(style))".uppercased()
     }
 
     private var continueOverlay: some View {
         VStack(spacing: 14) {
-            Text("KEEP GOING?").font(.system(size: 30, weight: .black, design: .rounded))
-            Text("Score \(game.score)").font(.title3.bold()).monospacedDigit()
+            Text("Keep going?").font(GameStyle.font(30, .black)).textCase(.uppercase)
+            scoreLine
             Text("A Continue clears the top three rows.")
-                .font(.footnote).foregroundStyle(.secondary)
+                .font(GameStyle.font(14, .medium)).foregroundStyle(GameStyle.dim)
+                .multilineTextAlignment(.center)
 
-            if store.isPlus {
-                Button { useContinue() } label: {
-                    Label("Continue · free with Plus", systemImage: "arrow.counterclockwise")
-                        .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.borderedProminent)
-                .tint(Palette.color(Palette.digits[6]))
-            } else if continues.count > 0 {
-                Button { useContinue() } label: {
-                    Label("Continue · \(continues.count) left", systemImage: "arrow.counterclockwise")
-                        .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.borderedProminent)
-                .tint(Palette.color(Palette.digits[6]))
-            } else {
-                if let next = continues.wallet.nextRecharge() {
-                    TimelineView(.periodic(from: .now, by: 30)) { context in
-                        Text("Next free Continue in \(Duration.seconds(max(0, next.timeIntervalSince(context.date))).formatted(.units(allowed: [.hours, .minutes], width: .narrow)))")
-                            .font(.footnote).foregroundStyle(.secondary)
+            VStack(spacing: 10) {
+                if store.isPlus {
+                    Button { useContinue() } label: {
+                        Label("Continue · free with Plus", systemImage: "arrow.counterclockwise")
                     }
-                }
-                if let pack = store.continuesPack {
-                    Button {
-                        Task {
-                            await store.buy(pack)
-                            if continues.count > 0 { useContinue() }
+                    .buttonStyle(.game)
+                } else if continues.count > 0 {
+                    Button { useContinue() } label: {
+                        Label("Continue · \(continues.count) left", systemImage: "arrow.counterclockwise")
+                    }
+                    .buttonStyle(.game)
+                } else {
+                    if let next = continues.wallet.nextRecharge() {
+                        TimelineView(.periodic(from: .now, by: 30)) { context in
+                            let wait = Duration.seconds(max(0, next.timeIntervalSince(context.date)))
+                                .formatted(.units(allowed: [.hours, .minutes], width: .narrow))
+                            Label("Next free Continue in \(wait)", systemImage: "clock")
+                                .font(GameStyle.font(13, .bold)).foregroundStyle(GameStyle.dim)
                         }
-                    } label: {
-                        Text("Get \(Store.continuesPerPack) Continues · \(pack.displayPrice)")
-                            .frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.borderedProminent)
-                    .tint(Palette.color(Palette.digits[6]))
-                    .disabled(store.state == .purchasing)
+                    if let price = store.price(Store.continues10ID) {
+                        Button {
+                            guard let pack = store.continuesPack else { return }
+                            Task {
+                                await store.buy(pack)
+                                if continues.count > 0 { useContinue() }
+                            }
+                        } label: {
+                            Text("Get \(Store.continuesPerPack) Continues · \(price)")
+                        }
+                        .buttonStyle(.game)
+                        .disabled(store.state == .purchasing)
+                    }
+                    Button { showPlus = true } label: {
+                        Label("Plus: a free Continue every game", systemImage: "sparkles")
+                    }
+                    .buttonStyle(.game(.gold, compact: true))
                 }
-                Button("Plus: a free Continue every game") { showPlus = true }
-                    .font(.footnote.bold())
-            }
 
-            Button("End game") { finishGame() }
-                .font(.subheadline.bold())
-                .buttonStyle(.bordered)
-                .tint(.white)
+                Button("End game") { finishGame() }
+                    .buttonStyle(.game(.secondary, compact: true))
+            }
+            .padding(.top, 6)
         }
-        .font(.headline)
-        .foregroundStyle(.white)
-        .padding(28)
-        .frame(maxWidth: 340)
-        .background(RoundedRectangle(cornerRadius: 24).fill(.ultraThinMaterial))
+        .gameCard()
+    }
+
+    private var scoreLine: some View {
+        Text(game.score.formatted())
+            .font(GameStyle.font(44, .heavy))
+            .monospacedDigit()
+            .lineLimit(1)
+            .minimumScaleFactor(0.5)
     }
 
     private var pauseOverlay: some View {
-        VStack(spacing: 14) {
-            Text("PAUSED").font(.system(size: 34, weight: .black, design: .rounded))
-            Text(modeLabel).font(.system(size: 13, weight: .bold, design: .rounded)).foregroundStyle(.secondary)
-            Button("Resume") { game.isPaused = false }
-                .font(.headline)
-                .buttonStyle(.borderedProminent)
-                .tint(Palette.color(Palette.digits[6]))
+        VStack(spacing: 6) {
+            Text("Paused").font(GameStyle.font(34, .black)).textCase(.uppercase).tracking(2)
+            Text(modeLabel).font(GameStyle.font(13, .heavy)).tracking(1).foregroundStyle(GameStyle.dim)
+            Button { game.isPaused = false } label: {
+                Label("Resume", systemImage: "play.fill")
+            }
+            .buttonStyle(.game)
+            .padding(.top, 16)
         }
-        .foregroundStyle(.white)
-        .padding(28)
-        .background(RoundedRectangle(cornerRadius: 24).fill(.ultraThinMaterial))
+        .gameCard()
     }
 
     private var header: some View {
         HStack {
-            Text("NINEFALL")
+            Text(verbatim: "NINEFALL")
                 .font(.system(size: 22, weight: .black, design: .rounded))
                 .tracking(3)
             Spacer()
@@ -250,7 +273,7 @@ struct ContentView: View {
             } label: {
                 Image(systemName: game.isPaused ? "play.fill" : "pause.fill").font(.title3)
             }
-            .accessibilityLabel(game.isPaused ? "Resume" : "Pause")
+            .accessibilityLabel(game.isPaused ? Text("Resume") : Text("Pause"))
             .disabled(game.isGameOver)
             .padding(.trailing, 14)
             Button {
@@ -275,15 +298,17 @@ struct ContentView: View {
 
     private var scoreBlock: some View {
         VStack(spacing: 2) {
-            Text("\(game.score)")
+            Text(game.score.formatted())
                 .font(.system(size: 30, weight: .heavy, design: .rounded))
                 .monospacedDigit()
                 .contentTransition(.numericText())
                 .animation(.snappy, value: game.score)
-            Text("LEVEL \(game.level) · SUDOKUS \(game.sudokus)")
+            Text("Level \(game.level) · Sudokus \(game.sudokus)")
+                .textCase(.uppercase)
                 .font(.system(size: 11, weight: .bold, design: .rounded))
                 .foregroundStyle(.secondary)
-            Text("\(modeLabel) · BEST \(game.bestScore)")
+            Text("\(modeLabel) · Best \(game.bestScore)")
+                .textCase(.uppercase)
                 .font(.system(size: 11, weight: .bold, design: .rounded))
                 .foregroundStyle(.tertiary)
         }
@@ -308,57 +333,63 @@ struct ContentView: View {
     }
 
     private var gameOverOverlay: some View {
-        VStack(spacing: 14) {
-            Text("GAME OVER").font(.system(size: 34, weight: .black, design: .rounded))
+        VStack(spacing: 12) {
+            Text("Game over").font(GameStyle.font(32, .black)).textCase(.uppercase).tracking(1.5)
             if isNewBest {
-                Text("NEW BEST!")
-                    .font(.system(size: 14, weight: .black, design: .rounded))
+                Text("New best!")
+                    .font(GameStyle.font(13, .black)).textCase(.uppercase).tracking(1)
                     .padding(.horizontal, 10).padding(.vertical, 4)
-                    .background(Capsule().fill(Palette.color(Palette.gold)))
-                    .foregroundStyle(Palette.color(Palette.background))
+                    .background(Capsule().fill(GameStyle.gold))
+                    .foregroundStyle(GameStyle.ink)
             }
-            Text("Score \(game.score)").font(.title3.bold()).monospacedDigit()
-            Text("\(game.regionsCleared) regions · \(game.sudokus) sudokus · best combo ×\(game.maxCombo)")
-                .font(.footnote).foregroundStyle(.secondary)
+            scoreLine
+            HStack(spacing: 8) {
+                StatTile(value: game.regionsCleared.formatted(), label: "Clears")
+                StatTile(value: game.sudokus.formatted(), label: "Sudokus")
+                StatTile(value: "×\(game.maxCombo)", label: "Best combo")
+            }
             if game.mode == .daily, stats.todayStreak > 0 {
-                Text("🔥 \(stats.todayStreak)-day Daily streak").font(.subheadline.bold())
+                Label("Daily streak: \(stats.todayStreak)", systemImage: "flame.fill")
+                    .font(GameStyle.font(15, .heavy))
+                    .foregroundStyle(Palette.color(Palette.digits[2]))
             }
-            Button("Play again") { game.reset() }
-                .font(.headline)
-                .buttonStyle(.borderedProminent)
-                .tint(Palette.color(Palette.digits[6]))
-            HStack(spacing: 12) {
-                if let summary, let shareImage {
-                    ShareLink(item: shareImage,
-                              message: Text(summary.shareText),
-                              preview: SharePreview(summary.title, image: shareImage)) {
-                        Label("Share", systemImage: "square.and.arrow.up")
+            VStack(spacing: 10) {
+                Button { game.reset() } label: {
+                    Label("Play again", systemImage: "arrow.counterclockwise")
+                }
+                .buttonStyle(.game)
+                HStack(spacing: 10) {
+                    if let summary, let shareImage {
+                        ShareLink(item: shareImage,
+                                  message: Text(summary.shareText),
+                                  preview: SharePreview(summary.title, image: shareImage)) {
+                            Label("Share", systemImage: "square.and.arrow.up")
+                        }
+                        .buttonStyle(.game(.secondary, compact: true))
                     }
-                }
-                Button {
-                    gameCenter.showLeaderboard(for: game.mode)
-                } label: {
-                    Label("Leaderboard", systemImage: "trophy")
+                    Button {
+                        gameCenter.showLeaderboard(for: game.mode)
+                    } label: {
+                        Label("Leaderboard", systemImage: "trophy.fill")
+                    }
+                    .buttonStyle(.game(.secondary, compact: true))
                 }
             }
-            .font(.subheadline.bold())
-            .buttonStyle(.bordered)
-            .tint(.white)
+            .padding(.top, 6)
         }
-        .foregroundStyle(.white)
-        .padding(28)
-        .background(RoundedRectangle(cornerRadius: 24).fill(.ultraThinMaterial))
+        .gameCard()
     }
 }
 
 struct PiecePreview: View {
-    let title: String
+    let title: LocalizedStringKey
     let piece: Piece?
 
     var body: some View {
         VStack(spacing: 4) {
             Text(title)
                 .font(.system(size: 10, weight: .heavy, design: .rounded))
+                .textCase(.uppercase)
                 .foregroundStyle(.secondary)
             Canvas { ctx, size in
                 guard let piece, !piece.blocks.isEmpty else { return }
@@ -371,7 +402,7 @@ struct PiecePreview: View {
                     let y = oy + CGFloat(ys.max()! - b.dy) * cell
                     let rect = CGRect(x: x + 1, y: y + 1, width: cell - 2, height: cell - 2)
                     ctx.fill(Path(roundedRect: rect, cornerRadius: cell * 0.2), with: .color(Palette.color(Palette.digits[b.digit])))
-                    ctx.draw(Text("\(b.digit)")
+                    ctx.draw(Text(verbatim: "\(b.digit)")
                                 .font(.system(size: cell * 0.55, weight: .heavy, design: .rounded))
                                 .foregroundStyle(Palette.color(Palette.ink)),
                              at: CGPoint(x: rect.midX, y: rect.midY))
@@ -400,7 +431,7 @@ struct ControlsBar: View {
         .padding(.horizontal, 12)
     }
 
-    private func control(_ icon: String, _ label: String, repeats: Bool = false, action: @escaping () -> Void) -> some View {
+    private func control(_ icon: String, _ label: LocalizedStringKey, repeats: Bool = false, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: icon)
                 .font(.system(size: 18, weight: .bold))
@@ -410,90 +441,5 @@ struct ControlsBar: View {
         .buttonRepeatBehavior(repeats ? .enabled : .disabled)
         .foregroundStyle(.white)
         .accessibilityLabel(label)
-    }
-}
-
-struct SettingsView: View {
-    @Bindable var game: Game
-    @Bindable var feedback: Feedback
-    let store: Store
-    @Binding var themeRaw: String
-    var showTutorial: () -> Void
-    var playDaily: (Date?) -> Void
-    @State private var showPlus = false
-    @State private var showArchive = false
-
-    var body: some View {
-        NavigationStack {
-            Form {
-                Section {
-                    Button { showPlus = true } label: {
-                        HStack {
-                            Label(store.isPlus ? "Ninefall Plus" : "Get Ninefall Plus", systemImage: "sparkles")
-                            Spacer()
-                            if store.isPlus {
-                                Image(systemName: "checkmark.seal.fill").foregroundStyle(Palette.color(Palette.digits[4]))
-                            } else {
-                                Text(store.plus?.displayPrice ?? "").foregroundStyle(.secondary)
-                            }
-                        }
-                    }
-                }
-                Section {
-                    Picker("Mode", selection: Binding(get: { game.mode }, set: { game.setMode($0) })) {
-                        ForEach(GameMode.allCases) { Text($0.rawValue).tag($0) }
-                    }
-                    .pickerStyle(.segmented)
-                    Text(game.mode.blurb)
-                        .font(.footnote).foregroundStyle(.secondary)
-                } header: {
-                    Text("Mode")
-                    Button("Daily archive") { showArchive = true }
-                } footer: {
-                    Text("Switching mode starts a new game.")
-                }
-                Section {
-                    Picker("Board theme", selection: $themeRaw) {
-                        ForEach(Palette.Theme.allCases) { t in
-                            Text(t.needsPlus && !store.isPlus ? "\(t.rawValue) 🔒" : t.rawValue).tag(t.rawValue)
-                        }
-                    }
-                } header: {
-                    Text("Look")
-                } footer: {
-                    if !store.isPlus { Text("Forest, Plum and Graphite come with Plus.") }
-                }
-                Section("Feel") {
-                    Toggle("Sound", isOn: $feedback.soundOn)
-                    Toggle("Haptics", isOn: $feedback.hapticsOn)
-                    Toggle("Highlight repeated digits", isOn: $game.showConflicts)
-                }
-                Section("Help") {
-                    Button("How to play", action: showTutorial)
-                    Text("Drag sideways to move · tap to rotate · swipe up to cycle digits · drag down to soft drop · flick down to hard drop")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                }
-                Section {
-                    Button("Restore Purchases") { Task { await store.restore() } }
-                    Button("Restart", role: .destructive) { game.reset(); game.isPaused = true }
-                }
-            }
-            .navigationTitle("Settings")
-            .navigationBarTitleDisplayMode(.inline)
-            .sheet(isPresented: $showPlus) { PlusView(store: store) }
-            .sheet(isPresented: $showArchive) {
-                DailyArchiveView(isPlus: store.isPlus,
-                                 onPlay: { date in
-                                     showArchive = false
-                                     playDaily(date)
-                                 },
-                                 onGetPlus: {
-                                     showArchive = false
-                                     // Let the archive sheet finish closing before opening Plus.
-                                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { showPlus = true }
-                                 })
-            }
-        }
     }
 }
