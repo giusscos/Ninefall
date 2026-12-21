@@ -1,6 +1,6 @@
 #!/bin/zsh
 # Captures App Store screenshots on the simulator, then frames them with captions.
-# Usage: Tools/screenshots.sh            (iPhone 6.9"; the app is iPhone-only)
+# Usage: Tools/screenshots.sh            (iPhone 6.9" and iPad 13")
 # Output: AppStore/screenshots/raw/<device>/N.png and AppStore/screenshots/<device>/N.png
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -8,7 +8,7 @@ cd "$(dirname "$0")/.."
 BUNDLE=com.giusscos.ninefall
 DERIVED=${TMPDIR:-/tmp}/ninefall-screens
 typeset -A DEVICES
-DEVICES=(iphone-6.9 "iPhone 16 Pro Max")
+DEVICES=(iphone-6.9 "iPhone 16 Pro Max" ipad-13 "iPad Pro 13-inch (M5)")
 
 for key name in ${(kv)DEVICES}; do
   udid=$(xcrun simctl list devices available | grep -F "$name (" | head -1 | grep -oE '[0-9A-F-]{36}')
@@ -23,7 +23,7 @@ for key name in ${(kv)DEVICES}; do
   mkdir -p "AppStore/screenshots/raw/$key"
   for scene in 1 2 3 4; do
     xcrun simctl terminate "$udid" "$BUNDLE" 2>/dev/null || true
-    xcrun simctl launch "$udid" "$BUNDLE" -screenshot "$scene" >/dev/null
+    xcrun simctl launch "$udid" "$BUNDLE" -screenshot "$scene" -AppleLanguages "(en)" -AppleLocale en_US >/dev/null
     sleep 4
     xcrun simctl io "$udid" screenshot "AppStore/screenshots/raw/$key/$scene.png" >/dev/null
     echo "   scene $scene"

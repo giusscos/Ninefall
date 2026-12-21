@@ -55,6 +55,7 @@ struct TutorialView: View {
                 if page < pages.count - 1 { Text("tutorial.next") } else { Text("Let's play") }
             }
             .buttonStyle(.game)
+            .frame(maxWidth: 480)
             .padding(.horizontal, 32)
             .padding(.bottom, 24)
         }
@@ -76,6 +77,7 @@ struct TutorialView: View {
                     .multilineTextAlignment(.center)
             }
             .foregroundStyle(.white)
+            .frame(maxWidth: 520)
             .padding(.horizontal, 32)
             Spacer()
             Spacer()
